@@ -1,6 +1,6 @@
 ---
 name: sync-leetcode
-description: Pull accepted LeetCode C# solutions into this repo, commit each one, update the README table, and push. Use when the user says 「同步 LeetCode」, 「sync leetcode」, or 「我又寫完一題」.
+description: Pull accepted LeetCode C# solutions into this repo, commit each one, and push. Use when the user says 「同步 LeetCode」, 「sync leetcode」, or 「我又寫完一題」.
 ---
 
 # Sync LeetCode

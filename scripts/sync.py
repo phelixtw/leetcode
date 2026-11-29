@@ -16,8 +16,6 @@ import secrets
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-README = ROOT / "README.md"
-START, END = "<!-- solved:start -->", "<!-- solved:end -->"
 BASE = "https://leetcode.com"
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 FILE_RE = re.compile(r"^(\d+)\.([a-z0-9-]+)\.cs$")
@@ -28,7 +26,6 @@ class Problem:
     id: int
     slug: str
     title: str
-    difficulty: str
 
     @property
     def filename(self) -> str:
@@ -46,20 +43,6 @@ def render_file(p: Problem, code: str) -> str:
     body = code.replace("\r\n", "\n").rstrip()
     return (f"/*\n * @lc app=leetcode id={p.id} lang=csharp\n *\n * [{p.id}] {p.title}\n */\n\n"
             f"// @lc code=start\n{body}\n// @lc code=end\n\n")
-
-
-def render_table(problems: list[Problem]) -> str:
-    rows = ["| # | Title | Difficulty | Solution |", "| --- | --- | --- | --- |"]
-    for p in sorted(problems, key=lambda p: p.id):
-        title = p.title.replace("|", "\\|")
-        rows.append(f"| {p.id} | [{title}]({BASE}/problems/{p.slug}/) | {p.difficulty} | [C#]({p.filename}) |")
-    return "\n".join(rows)
-
-
-def replace_region(readme: str, table: str) -> str:
-    head, rest = readme.split(START, 1)
-    _, tail = rest.split(END, 1)
-    return f"{head}{START}\n{table}\n{END}{tail}"
 
 
 def load_session() -> str:
@@ -110,20 +93,12 @@ def check_signed_in(lc: LeetCode) -> str:
 
 
 def fetch_solved(lc: LeetCode) -> list[Problem]:
-    fields = "questionFrontendId title titleSlug difficulty"
+    q = ("query($f:QuestionListFilterInput,$skip:Int){questionList(categorySlug:\"\",limit:100,skip:$skip,filters:$f)"
+         "{totalNum data{questionFrontendId title titleSlug}}}")
     problems, skip = [], 0
     while True:
-        q = ("query($f:QuestionListFilterInput,$skip:Int){questionList(categorySlug:\"\",limit:100,skip:$skip,filters:$f)"
-             f"{{totalNum data{{{fields}}}}}}}")
-        try:
-            page = lc.query(q, {"f": {"status": "AC"}, "skip": skip})["questionList"]
-        except RuntimeError as e:
-            if "difficulty" not in str(e) or "difficulty" not in fields:
-                raise
-            fields = "questionFrontendId title titleSlug"
-            continue
-        problems += [Problem(int(d["questionFrontendId"]), d["titleSlug"], d["title"],
-                             (d.get("difficulty") or "").title()) for d in page["data"]]
+        page = lc.query(q, {"f": {"status": "AC"}, "skip": skip})["questionList"]
+        problems += [Problem(int(d["questionFrontendId"]), d["titleSlug"], d["title"]) for d in page["data"]]
         skip += 100
         if skip >= page["totalNum"]:
             return problems
@@ -148,13 +123,6 @@ def git(*args: str, env: dict | None = None) -> str:
 
 def tracked_problems() -> dict[int, str]:
     return {int(m[1]): name for name in git("ls-files", "*.cs").splitlines() if (m := FILE_RE.match(name))}
-
-
-def header_problem(name: str) -> Problem:
-    # Fallback for local files the solved list no longer returns.
-    m = FILE_RE.match(name)
-    title = re.search(r"\[\d+\] (.+)", (ROOT / name).read_text())
-    return Problem(int(m[1]), m[2], title[1].strip() if title else m[2], "")
 
 
 def main() -> None:
@@ -203,19 +171,6 @@ def run() -> None:
         git("commit", "-q", "-m", f"Solve {p.id}. {p.title}", env={"GIT_AUTHOR_DATE": date})
         commits += 1
         print(f"added {p.filename}")
-
-    names = {**local, **{p.id: p.filename for p, _ in new}}
-    table = render_table([solved.get(i) or header_problem(n) for i, n in names.items()])
-    readme = README.read_text()
-    updated = replace_region(readme, table)
-    if updated != readme:
-        if args.dry_run:
-            print("would update README solved list")
-        else:
-            README.write_text(updated)
-            git("add", "README.md")
-            git("commit", "-q", "-m", "Update solved list")
-            commits += 1
 
     print(f"\nAdded: {len(new)}")
     print(f"Newer on LeetCode ({len(newer)}):", *[f"  {s}" for s in newer], sep="\n")
