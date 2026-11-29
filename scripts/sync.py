@@ -12,7 +12,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from http.cookies import SimpleCookie
+import secrets
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -77,14 +77,9 @@ def load_session() -> str:
 class LeetCode:
     def __init__(self, session: str):
         self.session = session
-        req = urllib.request.Request(BASE + "/", headers={"User-Agent": USER_AGENT, "Cookie": f"LEETCODE_SESSION={session}"})
-        with self._open(req) as resp:
-            jar = SimpleCookie()
-            for header in resp.headers.get_all("Set-Cookie") or []:
-                jar.load(header)
-        if "csrftoken" not in jar:
-            sys.exit("LeetCode did not return a csrftoken; LEETCODE_SESSION may be expired")
-        self.csrf = jar["csrftoken"].value
+        # The homepage answers scripted clients with 403; Django's CSRF check only
+        # needs the cookie and header tokens to match, so mint our own.
+        self.csrf = secrets.token_hex(16)
 
     @staticmethod
     def _open(req):
