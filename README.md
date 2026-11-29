@@ -4,11 +4,6 @@ My LeetCode solutions in C#.
 
 ![LeetCode Stats](https://leetcard.jacoblin.cool/PhelixTW?theme=dark&font=Noto%20Sans%20TC&ext=heatmap)
 
-## Sync
-
-Put `LEETCODE_SESSION=<cookie>` in `.env`, then run `python3 scripts/sync.py` (add `--dry-run` to preview, `--push` to push).
-It commits each new accepted C# solution and refreshes the table below.
-
 <!-- solved:start -->
 | # | Title | Difficulty | Solution |
 | --- | --- | --- | --- |
